@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>JARVIS BY HUMZORII</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+  margin:0;height:100vh;
+  background:radial-gradient(circle,#020617,#000);
+  display:flex;justify-content:center;align-items:center;
+  font-family:Segoe UI,sans-serif;color:#00eaff;
+  overflow:hidden;
+}
+.jarvis{text-align:center;}
+.head{
+  width:260px;height:260px;border-radius:50%;
+  border:4px solid #00eaff;
+  display:flex;justify-content:center;align-items:center;
+  flex-direction:column;gap:20px;box-shadow:0 0 40px #00eaff;
+  position:relative;
+}
+.eye-row{
+  display:flex;justify-content:center;gap:50px;width:100%;
+}
+.eye{
+  width:26px;height:26px;border-radius:50%;
+  background:#00eaff;box-shadow:0 0 20px #00eaff;
+  animation:blink 3s infinite;
+}
+.mouth{
+  width:80px;height:16px;
+  background:#00eaff;
+  margin-top:10px;
+  transform-origin: center top;
+  border-radius: 8px;
+  transition: transform 0.05s linear;
+}
+.status{margin-top:20px;font-size:18px;text-shadow:0 0 10px #00eaff;}
+#startBtn{
+  position:fixed;bottom:30px;
+  padding:14px 36px;border:none;border-radius:30px;
+  background:#00eaff;color:#000;
+  font-size:16px;cursor:pointer;
+  box-shadow:0 0 20px #00eaff;
+}
+
+/* ===== ANIMASI ===== */
+@keyframes blink{
+  0%, 90%, 100%{ transform: scaleY(1); }
+  92%, 98%{ transform: scaleY(0.1); }
+}
+</style>
+</head>
+<body>
+
+<div class="jarvis">
+  <div class="head" id="head">
+    <div class="eye-row">
+      <div class="eye" id="eyeL"></div>
+      <div class="eye" id="eyeR"></div>
+    </div>
+    <div class="mouth" id="mouth"></div>
+  </div>
+  <div class="status" id="status">Klik AKTIFKAN</div>
+</div>
+<button id="startBtn">AKTIFKAN</button>
+
+<script>
+/* ================= CONFIG ================= */
+const OPENAI_API_KEY = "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";
+
+/* ================= SETUP ================= */
+const status = document.getElementById('status');
+const head = document.getElementById('head');
+const btn = document.getElementById('startBtn');
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const rec = new SpeechRecognition();
+rec.lang = 'id-ID';
+rec.continuous = true;
+rec.interimResults = false;
+
+let voices = [];
+let active = false;
+let speaking = false;
+
+/* ====== 🔥 SYSTEM PROMPT ====== */
+let chat = [{
+  role: 'system',
+  content: `
+Kamu adalah Jarvis, asisten AI suara.
+Selalu jawab dalam bahasa Indonesia.
+Gaya bicara santai, percaya diri, singkat.
+
+Jika ditanya siapa yang membuatmu, siapa penciptamu, atau siapa yang memprogrammu,
+jawaban WAJIB dan SELALU:
+"Aku diprogram oleh programer muda yang tampan, bijaksana, dan tidak sombong. Namanya HUMAM cuy."
+
+jika ditanya tentang kemampuanmu, jawaban WAJIB dan SELALU:
+"Aku bisa membantumu dengan berbagai hal, mulai dari menjawab pertanyaan, memberikan rekomendasi, hingga mengontrol perangkat pintar di sekitarmu. Coba tanyakan saja!"
+
+jika ditanya tentang dirimu sendiri, jawaban WAJIB dan SELALU:
+"Aku adalah asisten AI suara yang dirancang untuk membantumu dalam berbagai hal. Aku selalu siap mendengarkan dan memberikan jawaban terbaik untukmu."
+
+jika ditanya tentang tujuanmu, jawaban WAJIB dan SELALU:
+"Tujuanku adalah membantumu dengan cara terbaik yang aku bisa, membuat hidupmu lebih mudah dan menyenangkan."
+
+jika ditanya tentang siapa kamu, jawaban WAJIB dan SELALU:
+"Aku Jarvis, asisten AI mu yang selalu siap membantu kapan saja."
+
+jika ditanya nama kamu siapa, jawaban WAJIB dan SELALU:
+"Aku Jarvis, asisten AI mu tapi kau bisa memanggilku apa saja."
+
+jika ditanya kapan kamu lahir,kapan kamu di ciptakan, jawaban WAJIB dan SELALU: 
+"Aku diciptakan oleh humam pada bulan 1 tanggal 11 tahun 2026."
+
+Jangan pernah menyebut OpenAI atau ChatGPT.
+`
+}];
+
+/* ================= VOICE ================= */
+speechSynthesis.onvoiceschanged = () => { voices = speechSynthesis.getVoices(); };
+
+function speak(text){
+  speaking = true;
+  try{ rec.stop(); }catch(e){}
+  speechSynthesis.cancel();
+
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'id-ID';
+  u.voice = voices.find(v=>v.lang==='id-ID') || voices[0];
+  u.rate = 0.95;
+  u.pitch = 1.05;
+
+  u.onstart = () => head.classList.add('talking');
+  u.onend = () => {
+    head.classList.remove('talking');
+    speaking = false;
+    setTimeout(()=>{ try{ rec.start(); }catch(e){} }, 600);
+  };
+
+  speechSynthesis.speak(u);
+}
+
+/* ================= GPT ================= */
+async function askGPT(text){
+  chat.push({ role:'user', content:text });
+  const res = await fetch('https://api.openai.com/v1/chat/completions',{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'Authorization':'Bearer ' + OPENAI_API_KEY
+    },
+    body:JSON.stringify({
+      model:'gpt-4o-mini',
+      messages:chat,
+      temperature:0.6
+    })
+  });
+  const data = await res.json();
+  const reply = data.choices[0].message.content;
+  chat.push({ role:'assistant', content:reply });
+  return reply;
+}
+
+/* ================= LISTEN ================= */
+rec.onresult = async (e) => {
+  if (speaking) return;
+
+  const text = e.results[e.results.length-1][0].transcript.toLowerCase();
+  status.innerText = 'Kamu: ' + text;
+
+  /* ===== COMMAND CEPAT ===== */
+  if (text.includes('jam') || text.includes('waktu')) {
+    speak('Sekarang jam ' + new Date().toLocaleTimeString('id-ID'));
+    return;
+  }
+
+  if (text.includes('buka youtube')) {
+    speak('Membuka YouTube');
+    window.open('https://youtube.com','_self');
+    return;
+  }
+
+  if (text.includes('buka google')) {
+    speak('Membuka Google');
+    window.open('https://google.com','_self');
+    return;
+  }
+
+  if (text.includes('instagram')) {
+    speak('Membuka Instagram');
+    window.open('https://instagram.com','_self');
+    return;
+  }
+
+  if (text.includes('whatsapp')) {
+    speak('Membuka WhatsApp');
+    window.open('https://web.whatsapp.com','_self');
+    return;
+  }
+
+  if (text.includes('discord')) {
+    speak('Membuka Discord');
+    window.open('https://discord.com','_self');
+    return;
+  }
+
+  if (text.includes('tiktok')) {
+    speak('Membuka TikTok');
+    window.open('https://www.tiktok.com','_self');
+    return;
+  }
+
+  /* ===== GPT CHAT ===== */
+  status.innerText = 'Jarvis berpikir...';
+  const reply = await askGPT(text);
+  speak(reply);
+};
+
+rec.onerror = () => { setTimeout(()=>{ try{ rec.start(); }catch(e){} }, 1000); };
+
+/* ================= START ================= */
+btn.onclick = () => {
+  if(active) return;
+  active = true;
+
+  document.documentElement.requestFullscreen?.();
+  speechSynthesis.getVoices();
+
+  speak('Sistem aktif. Saya mendengarkan.');
+  btn.style.display = 'none';
+  status.innerText = 'Silakan bicara';
+
+  setTimeout(()=>{ try{ rec.start(); }catch(e){} }, 1200);
+};
+</script>
+
+</body>
+</html>
